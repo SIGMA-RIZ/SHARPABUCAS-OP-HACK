@@ -1,0 +1,169 @@
+// ==UserScript==
+// @name         OP SHARPABUCAS HACK
+// @namespace    http://tampermonkey.net/
+// @version      2026-03-31
+// @description  WORKS!!!
+// @author       HaCker GanG #1
+// @match        *https://sharpabacus.com/*
+// @icon         https://www.google.com/s2/favicons?sz=64&domain=sharpabacus.com
+// @grant        none
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+   // Sharp Abacus Auto Calculator - Q to Completely Hide/Show
+let numbers = [];
+let lastCaptured = null;
+let panelVisible = true;
+
+const panel = document.createElement('div');
+panel.id = 'abacus-auto-panel';
+panel.style.position = 'fixed';
+panel.style.top = '80px';
+panel.style.right = '20px';
+panel.style.width = '310px';
+panel.style.background = 'rgba(15, 23, 42, 0.97)';
+panel.style.color = 'white';
+panel.style.padding = '20px';
+panel.style.borderRadius = '16px';
+panel.style.boxShadow = '0 20px 60px rgba(0,0,0,0.7)';
+panel.style.zIndex = '99999999';
+panel.style.fontFamily = 'Arial, sans-serif';
+panel.style.border = '3px solid #34d399';
+panel.style.transition = 'opacity 0.3s ease';
+
+panel.innerHTML = `
+  <h3 style="margin:0 0 15px 0; color:#67e8f9; text-align:center;">🧮 Sharp Abacus Auto</h3>
+  <div style="font-size:14px; opacity:0.8;">Captured: <span id="count" style="font-weight:bold;">0</span></div>
+  <div id="list" style="background:rgba(0,0,0,0.4); padding:12px; border-radius:8px; min-height:150px; max-height:250px; overflow-y:auto; margin:12px 0; font-size:15px;"></div>
+
+  <button id="calc-btn" style="width:100%; padding:14px; background:#eab308; color:black; border:none; border-radius:10px; font-size:17px; font-weight:bold; cursor:pointer;">
+    Calculate & Auto Fill Answer (=)
+  </button>
+  <div style="margin-top:12px; font-size:13px; opacity:0.7; text-align:center;">
+    Hotkeys: R = Reset | Q = Hide/Show | = = Answer | C = Manual Capture
+  </div>
+`;
+
+document.body.appendChild(panel);
+
+const listEl = document.getElementById('list');
+const countEl = document.getElementById('count');
+
+function updateDisplay() {
+  countEl.textContent = numbers.length;
+  listEl.innerHTML = numbers.length === 0
+    ? '<span style="opacity:0.6;">Waiting for numbers...</span>'
+    : numbers.map(n => `<div>${n >= 0 ? '+' : ''}${n}</div>`).join('');
+}
+
+// Auto detection
+setInterval(() => {
+  if (!panelVisible) return;
+
+  let text = "";
+
+  // Green boxes
+  let box = document.querySelector('div.text-6xl.bg-green-800, div.text-6xl.bg-green-50');
+  if (box) text = box.innerText.trim();
+
+  // Grid element
+  if (!text) {
+    const gridEl = document.querySelector('div.grid.grid-col-1.mt-20');
+    if (gridEl) text = gridEl.innerText.trim();
+  }
+
+  if (!text) return;
+
+  const numMatch = text.match(/-?\d{2,5}/);
+  if (!numMatch) return;
+
+  let num = parseInt(numMatch[0]);
+  if (isNaN(num)) return;
+
+  const hasMinus = text.includes('-') || text.startsWith('-');
+  const finalNum = hasMinus ? -Math.abs(num) : Math.abs(num);
+
+  if (finalNum !== lastCaptured) {
+    numbers.push(finalNum);
+    lastCaptured = finalNum;
+    updateDisplay();
+  }
+}, 500);
+
+// Calculate function
+function calculateAnswer() {
+  if (numbers.length < 2) {
+    alert("Not enough numbers captured!");
+    return;
+  }
+
+  const result = numbers.reduce((sum, curr) => sum + curr, 0);
+
+  // Auto fill if possible
+  const inputs = document.querySelectorAll('input[type="text"], input[type="number"], #answer, .answer-input');
+  inputs.forEach(input => {
+    if (input.offsetParent !== null) {
+      input.value = result;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+
+  // Show result
+  const resultBox = document.createElement('div');
+  resultBox.style.cssText = `position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:rgba(16,185,129,0.98); color:white; padding:50px 80px; border-radius:24px; font-size:54px; font-weight:bold; z-index:999999999; border:8px solid #34d399; text-align:center;`;
+  resultBox.innerHTML = `Final Answer<br><span style="font-size:78px;">${result}</span>`;
+  document.body.appendChild(resultBox);
+  setTimeout(() => resultBox.remove(), 7000);
+}
+
+// Hotkeys
+document.addEventListener('keydown', e => {
+  const key = e.key.toLowerCase();
+
+  if (key === 'r') {
+    numbers = [];
+    lastCaptured = null;
+    updateDisplay();
+  }
+
+  if (key === 'q') {
+    panelVisible = !panelVisible;
+    panel.style.opacity = panelVisible ? '1' : '0';
+    panel.style.pointerEvents = panelVisible ? 'all' : 'none';
+  }
+
+  if (key === '=' || key === 'enter') {
+    calculateAnswer();
+  }
+
+  if (key === 'c') {
+    // Manual capture backup
+    const box = document.querySelector('div.text-6xl.bg-green-800, div.text-6xl.bg-green-50') ||
+                document.querySelector('div.grid.grid-col-1.mt-20');
+    if (box) {
+      let text = box.innerText.trim();
+      const numMatch = text.match(/-?\d{2,5}/);
+      if (numMatch) {
+        let num = parseInt(numMatch[0]);
+        const hasMinus = text.includes('-') || text.startsWith('-');
+        const finalNum = hasMinus ? -Math.abs(num) : Math.abs(num);
+        if (finalNum !== lastCaptured) {
+          numbers.push(finalNum);
+          lastCaptured = finalNum;
+          updateDisplay();
+        }
+      }
+    }
+  }
+});
+
+// Button listeners
+document.getElementById('calc-btn').addEventListener('click', calculateAnswer);
+
+updateDisplay();
+
+console.log("✅ Auto script ready with Q hotkey (completely hide/show)");
+console.log("Hotkeys: Q = Hide/Show Panel | R = Reset | = = Calculate | C = Manual Capture");
+})();
